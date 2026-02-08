@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -54,7 +55,7 @@ class AutomatorConfig:
     input_selectors: list[str]
     assistant_message_selector: str
     send_button_selectors: list[str] = field(default_factory=list)
-    browser_channel: str = "chrome"
+    browser_channel: str = ""
     user_data_dir: str = ".playwright-profile"
     reset_to_home_each_request: bool = True
 
@@ -72,6 +73,8 @@ class ChatGPTWebAutomator:
         self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="playwright-worker")
 
     def _create_context(self) -> BrowserContext:
+        # 默认把 Playwright 浏览器安装到项目目录，避免 ~/.cache 权限问题。
+        os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", str(Path(".playwright-browsers").resolve()))
         if self._playwright is None:
             self._playwright = sync_playwright().start()
         user_data_dir = Path(self._config.user_data_dir).resolve()
@@ -84,13 +87,16 @@ class ChatGPTWebAutomator:
             "--disable-gpu",
             "--no-sandbox",
         ]
-        return self._playwright.chromium.launch_persistent_context(
-            user_data_dir=str(user_data_dir),
-            channel=self._config.browser_channel,
-            headless=self._config.headless,
-            args=launch_args,
-            viewport={"width": self._config.window_width, "height": self._config.window_height},
-        )
+        launch_kwargs = {
+            "user_data_dir": str(user_data_dir),
+            "headless": self._config.headless,
+            "args": launch_args,
+            "viewport": {"width": self._config.window_width, "height": self._config.window_height},
+        }
+        channel = self._config.browser_channel.strip()
+        if channel:
+            launch_kwargs["channel"] = channel
+        return self._playwright.chromium.launch_persistent_context(**launch_kwargs)
 
     def _ensure_page(self) -> Page:
         if self._context is None:

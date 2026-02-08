@@ -17,7 +17,7 @@
 
 ## 环境要求
 
-- Python `>=3.11`
+- Python `>=3.10`
 - 本机可用的 Chrome（或 Chromium）
 - 首次运行前可访问 `chatgpt.com`
 
@@ -35,14 +35,16 @@ playwright install chromium
 2. 准备配置
 
 ```bash
-cp .env.example .env
+cp config/.env.example config/.env
 ```
+
+默认建议保持有头模式（`CHATGPT_HEADLESS=0`），在真实桌面环境下更稳定。
 
 3. 手动准备 ChatGPT Cookie（必须）
 
 - 在可视化浏览器登录 `https://chatgpt.com` 并通过验证。
 - 用 Cookie-Editor 导出 `chatgpt.com` 的 JSON。
-- 保存为项目根目录：`.chatgpt_cookies.json`
+- 保存为：`config/.chatgpt_cookies.json`
 
 4. 启动服务
 
@@ -98,12 +100,12 @@ curl http://127.0.0.1:8000/v1/chat/completions \
 
 ## 关键配置项
 
-位于 `.env`：
+位于 `config/.env`：
 
 - `API_KEY`：接口鉴权密钥（Bearer）
 - `WEBGPT_MODEL`：对外暴露模型名（默认 `chatgpt-web`）
-- `CHATGPT_COOKIE_FILE`：Cookie 文件路径（默认 `.chatgpt_cookies.json`）
-- `CHATGPT_HEADLESS`：`1/0`，建议调试时设 `0`
+- `CHATGPT_COOKIE_FILE`：Cookie 文件路径（默认 `config/.chatgpt_cookies.json`）
+- `CHATGPT_HEADLESS`：`1/0`，默认建议 `0`（有头模式）
 - `CHATGPT_TIMEOUT_SECONDS`：单次请求最大等待秒数
 - `REQUEST_DEDUPE_WINDOW_SECONDS`：短时重复请求去重窗口（秒）
 - `CHATGPT_RESET_TO_HOME_EACH_REQUEST`：每次请求前是否回到首页
@@ -119,13 +121,43 @@ curl http://127.0.0.1:8000/v1/chat/completions \
 - `Authorization` 未携带或 `API_KEY` 不匹配。
 
 2. `502` 且提示登录态无效
-- `.chatgpt_cookies.json` 过期或格式错误，重新导出覆盖。
+- `config/.chatgpt_cookies.json` 过期或格式错误，重新导出覆盖。
+- 可参考 `config/.chatgpt_cookies.json.example` 的字段结构（示例已脱敏）。
 
 3. `504` 超时
 - 页面验证未通过、网络波动、选择器变化，先看 `logs/automator.log`。
 
 4. 插件无响应且后端无日志
 - 请求没到后端（浏览器权限/插件配置问题），优先检查本地网络访问权限与 API Base URL。
+
+## 已踩坑总结（务必先看）
+
+1. `HEADLESS=1` 更容易触发 Cloudflare 挑战  
+- 现象：`502`，日志里出现 `title='Just a moment...'`，输入框选择器全为 0。  
+- 建议：优先使用有头模式 `CHATGPT_HEADLESS=0`。
+
+2. Cookie 不是一次性配置  
+- 现象：同样请求之前可用，之后突然 `502` 或登录态无效。  
+- 原因：`config/.chatgpt_cookies.json` 过期或挑战态 cookie 失效。  
+- 建议：在可视化浏览器重新登录后，用 Cookie-Editor 重新导出覆盖。
+
+3. `401 Unauthorized` 与 ChatGPT 无关  
+- 现象：接口立即返回 401。  
+- 原因：本地 API 鉴权失败（`Authorization: Bearer <API_KEY>` 不匹配）。  
+- 建议：先对齐 `config/.env` 里的 `API_KEY`，再测网页链路。
+
+4. 用户目录（profile）锁冲突  
+- 现象：报错 `The profile appears to be in use...`。  
+- 原因：同一个 `CHATGPT_USER_DATA_DIR` 被其他 Chromium 进程占用。  
+- 建议：关闭残留进程并清理 `Singleton*` 锁文件，或换新目录（例如 `.playwright-profile-local`）。
+
+5. Playwright 版本升级后缺浏览器二进制  
+- 现象：`Executable doesn't exist`。  
+- 建议：执行 `playwright install chromium`（本项目会优先使用仓库内 `.playwright-browsers`）。
+
+6. Docker 路线已明确放弃  
+- 原因：浏览器环境、指纹与挑战行为在容器内不稳定，历史问题多且排障成本高。  
+- 当前方案：仅支持主机本地运行（WSL/Linux 本地启动）。
 
 ## 测试
 
@@ -135,7 +167,7 @@ curl http://127.0.0.1:8000/v1/chat/completions \
 
 ## 安全与隐私建议
 
-- 不要把 `.env`、`.chatgpt_cookies.json`、`logs/` 提交到仓库。
+- 不要把 `config/.env`、`config/.chatgpt_cookies.json`、`logs/` 提交到仓库。
 - `API_KEY` 仅用于本地/受控网络。
 - 运行自动化前确认账号与使用条款风险。
 

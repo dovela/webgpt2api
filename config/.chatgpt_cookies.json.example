@@ -1,0 +1,31 @@
+[
+  {
+    "domain": ".chatgpt.com",
+    "name": "__Secure-next-auth.session-token",
+    "path": "/",
+    "secure": true,
+    "httpOnly": true,
+    "sameSite": "lax",
+    "value": "<REDACTED_SESSION_TOKEN>",
+    "expirationDate": 1799999999
+  },
+  {
+    "domain": "chatgpt.com",
+    "name": "__Host-next-auth.csrf-token",
+    "path": "/",
+    "secure": true,
+    "httpOnly": true,
+    "sameSite": "lax",
+    "value": "<REDACTED_CSRF_TOKEN>"
+  },
+  {
+    "domain": ".chatgpt.com",
+    "name": "oai-sc",
+    "path": "/",
+    "secure": true,
+    "httpOnly": false,
+    "sameSite": "no_restriction",
+    "value": "<REDACTED_OAI_SC>",
+    "expirationDate": 1799999999
+  }
+]

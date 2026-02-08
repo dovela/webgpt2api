@@ -7,14 +7,14 @@ name = "webgpt2api"
 version = "0.1.0"
 description = "使用 Playwright 驱动 chatgpt.com 并暴露 OpenAI 兼容接口"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.10"
 license = { text = "GPL-3.0-only" }
 dependencies = [
   "fastapi>=0.115.0",
   "uvicorn[standard]>=0.30.0",
   "pydantic>=2.8.0",
   "pydantic-settings>=2.4.0",
-  "playwright>=1.52.0"
+  "playwright==1.58.0"
 ]
 
 [project.optional-dependencies]
@@ -26,3 +26,6 @@ dev = [
 [tool.pytest.ini_options]
 addopts = "-q"
 testpaths = ["tests"]
+
+[tool.setuptools.packages.find]
+include = ["app*"]

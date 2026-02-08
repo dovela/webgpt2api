@@ -3,7 +3,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(env_file="config/.env", env_file_encoding="utf-8", extra="ignore")
 
     api_key: str = Field(default="change-me", alias="API_KEY")
     webgpt_model: str = Field(default="chatgpt-web", alias="WEBGPT_MODEL")
@@ -14,10 +14,10 @@ class Settings(BaseSettings):
     chatgpt_poll_interval_seconds: float = Field(default=1.0, alias="CHATGPT_POLL_INTERVAL_SECONDS")
     chatgpt_stable_seconds: float = Field(default=2.0, alias="CHATGPT_STABLE_SECONDS")
     request_dedupe_window_seconds: int = Field(default=20, alias="REQUEST_DEDUPE_WINDOW_SECONDS")
-    chatgpt_cookie_file: str = Field(default=".chatgpt_cookies.json", alias="CHATGPT_COOKIE_FILE")
+    chatgpt_cookie_file: str = Field(default="config/.chatgpt_cookies.json", alias="CHATGPT_COOKIE_FILE")
 
-    chatgpt_headless: bool = Field(default=True, alias="CHATGPT_HEADLESS")
-    chatgpt_browser_channel: str = Field(default="chrome", alias="CHATGPT_BROWSER_CHANNEL")
+    chatgpt_headless: bool = Field(default=False, alias="CHATGPT_HEADLESS")
+    chatgpt_browser_channel: str = Field(default="", alias="CHATGPT_BROWSER_CHANNEL")
     chatgpt_user_data_dir: str = Field(default=".playwright-profile", alias="CHATGPT_USER_DATA_DIR")
     chatgpt_reset_to_home_each_request: bool = Field(
         default=True,
