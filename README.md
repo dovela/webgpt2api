@@ -1,0 +1,144 @@
+# webgpt2api
+
+基于 `Playwright + FastAPI` 的本地服务：自动操作 `chatgpt.com`，对外提供 OpenAI 兼容接口，便于浏览器插件或本地工具接入。
+
+## 项目定位
+
+- 目标：用本地 API 复用 Chat Completions 调用方式。
+- 方式：后端接收请求后，驱动浏览器页面发送问题并抓取回答。
+- 兼容：支持 `stream=false/true`，接口路径与 OpenAI 常见客户端保持一致。
+
+## 功能清单
+
+- `GET /healthz`：健康检查
+- `GET /v1/models`：模型列表
+- `POST /v1/chat/completions`：对话接口（支持 SSE 输出）
+- `POST /v1/sessions/clear`：重置浏览器会话
+
+## 环境要求
+
+- Python `>=3.11`
+- 本机可用的 Chrome（或 Chromium）
+- 首次运行前可访问 `chatgpt.com`
+
+## 快速开始（10 分钟）
+
+1. 创建虚拟环境并安装依赖
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e '.[dev]'
+playwright install chromium
+```
+
+2. 准备配置
+
+```bash
+cp .env.example .env
+```
+
+3. 手动准备 ChatGPT Cookie（必须）
+
+- 在可视化浏览器登录 `https://chatgpt.com` 并通过验证。
+- 用 Cookie-Editor 导出 `chatgpt.com` 的 JSON。
+- 保存为项目根目录：`.chatgpt_cookies.json`
+
+4. 启动服务
+
+```bash
+uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+## 调用示例
+
+### 1) 健康检查
+
+```bash
+curl http://127.0.0.1:8000/healthz
+```
+
+### 2) 模型列表
+
+```bash
+curl http://127.0.0.1:8000/v1/models \
+  -H "Authorization: Bearer change-me"
+```
+
+### 3) 非流式对话
+
+```bash
+curl http://127.0.0.1:8000/v1/chat/completions \
+  -H "Authorization: Bearer change-me" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "chatgpt-web",
+    "stream": false,
+    "messages": [
+      {"role": "user", "content": "请用三句话介绍 FastAPI"}
+    ]
+  }'
+```
+
+### 4) 流式对话（SSE）
+
+```bash
+curl http://127.0.0.1:8000/v1/chat/completions \
+  -H "Authorization: Bearer change-me" \
+  -H "Content-Type: application/json" \
+  -N \
+  -d '{
+    "model": "chatgpt-web",
+    "stream": true,
+    "messages": [
+      {"role": "user", "content": "简述 Python 协程"}
+    ]
+  }'
+```
+
+## 关键配置项
+
+位于 `.env`：
+
+- `API_KEY`：接口鉴权密钥（Bearer）
+- `WEBGPT_MODEL`：对外暴露模型名（默认 `chatgpt-web`）
+- `CHATGPT_COOKIE_FILE`：Cookie 文件路径（默认 `.chatgpt_cookies.json`）
+- `CHATGPT_HEADLESS`：`1/0`，建议调试时设 `0`
+- `CHATGPT_TIMEOUT_SECONDS`：单次请求最大等待秒数
+- `REQUEST_DEDUPE_WINDOW_SECONDS`：短时重复请求去重窗口（秒）
+- `CHATGPT_RESET_TO_HOME_EACH_REQUEST`：每次请求前是否回到首页
+
+## 日志与排障
+
+- API 日志：`logs/api.log`
+- 自动化日志：`logs/automator.log`
+
+常见问题：
+
+1. `401 Unauthorized`
+- `Authorization` 未携带或 `API_KEY` 不匹配。
+
+2. `502` 且提示登录态无效
+- `.chatgpt_cookies.json` 过期或格式错误，重新导出覆盖。
+
+3. `504` 超时
+- 页面验证未通过、网络波动、选择器变化，先看 `logs/automator.log`。
+
+4. 插件无响应且后端无日志
+- 请求没到后端（浏览器权限/插件配置问题），优先检查本地网络访问权限与 API Base URL。
+
+## 测试
+
+```bash
+.venv/bin/pytest -q
+```
+
+## 安全与隐私建议
+
+- 不要把 `.env`、`.chatgpt_cookies.json`、`logs/` 提交到仓库。
+- `API_KEY` 仅用于本地/受控网络。
+- 运行自动化前确认账号与使用条款风险。
+
+## 许可证
+
+本项目采用 `GNU General Public License v3.0 (GPL-3.0-only)`，详见 `LICENSE`。
