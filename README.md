@@ -52,6 +52,62 @@ cp config/.env.example config/.env
 uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
+## 云服务器有头部署（Ubuntu 24.04）
+
+适用于“无头不稳定、必须有头”的场景。推荐链路：`XFCE + TigerVNC + systemd + Nginx HTTPS`。
+
+1. 安装基础依赖
+
+```bash
+sudo apt update
+sudo apt install -y python3-venv python3-pip xfce4 xfce4-goodies tigervnc-standalone-server dbus-x11 nginx
+```
+
+2. Python 环境（避免 PEP 668 报错）
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e '.[dev]'
+PLAYWRIGHT_BROWSERS_PATH=.playwright-browsers playwright install chromium
+```
+
+3. 启动 VNC 桌面（显示 `:1`）并确认可连
+
+- `vncpasswd` 初始化密码
+- 配置 `~/.vnc/xstartup` 用 `dbus-launch --exit-with-session startxfce4`
+- `vncserver :1`
+
+4. 配置 systemd 服务（使用仓库内模板文件）
+
+- 模板文件位于项目根目录：
+  - `systemd.vncserver@.service`
+  - `systemd.webgpt2api.service`
+- 先复制到 systemd 目录，再按你的服务器用户/路径修改（例如 `ubuntu`、`/home/ubuntu/webgpt2api`）：
+
+```bash
+sudo cp systemd.vncserver@.service /etc/systemd/system/vncserver@.service
+sudo cp systemd.webgpt2api.service /etc/systemd/system/webgpt2api.service
+sudo vim /etc/systemd/system/vncserver@.service
+sudo vim /etc/systemd/system/webgpt2api.service
+```
+
+- 启动服务：
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now vncserver@1
+sudo systemctl enable --now webgpt2api
+sudo systemctl status vncserver@1 --no-pager
+sudo systemctl status webgpt2api --no-pager
+```
+
+5. Nginx 反代 + HTTPS
+
+- `443` 反代到 `127.0.0.1:8000`
+- 域名示例：`https://webgpt2api.mytsuki.cn`
+- 放行 UFW：`80/443`，并关闭公网 `8000`
+
 ## 调用示例
 
 ### 1) 健康检查
@@ -158,6 +214,23 @@ curl http://127.0.0.1:8000/v1/chat/completions \
 6. Docker 路线已明确放弃  
 - 原因：浏览器环境、指纹与挑战行为在容器内不稳定，历史问题多且排障成本高。  
 - 当前方案：仅支持主机本地运行（WSL/Linux 本地启动）。
+
+7. 云服务器上 `xstartup` 早退导致 VNC 服务循环重启  
+- 现象：`Session startup ... exited too early (< 3 seconds)`。  
+- 建议：改用 `exec dbus-launch --exit-with-session startxfce4`，并先手动 `vncserver :1` 验证再接 systemd。
+
+8. systemd 常见错误码  
+- `217/USER`：`User=` 填错（用户不存在）。  
+- `203/EXEC`：`ExecStart` 路径不对或不可执行。  
+- `bad unit file setting`：漏写 `[Service]` 段。
+
+9. HTTPS 已通但外网仍不可访问  
+- 常见原因：UFW/云安全组未放行 `443`。  
+- 现象：本机 `curl https://127.0.0.1 -H 'Host: 域名'` 正常，公网失败。
+
+10. `curl -I /healthz` 返回 405 是正常现象  
+- `-I` 发送的是 `HEAD`，而接口只允许 `GET`。  
+- 用 `curl https://域名/healthz` 验证。
 
 ## 测试
 
